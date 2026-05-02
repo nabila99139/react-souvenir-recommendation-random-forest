@@ -1,0 +1,6 @@
+services:
+  souvenir-app:
+    build: .
+    ports:
+      - "8005:80"
+    restart: unless-stopped

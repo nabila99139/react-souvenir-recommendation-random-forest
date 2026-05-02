@@ -137,3 +137,33 @@ dist
 # Vite logs files
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
+
+# ========================
+# Python
+# ========================
+
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environment
+.venv/
+venv/
+env/
+
+# Jupyter Notebook
+.ipynb_checkpoints
+
+# Python distribution / packaging
+*.egg-info/
+dist/
+build/
+
+# ML model files (uncomment kalau model makin besar)
+# *.pkl
+# *.joblib
+
+# Environments
+.env
+.env.*
