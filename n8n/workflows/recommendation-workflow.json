@@ -1,0 +1,259 @@
+{
+  "name": "Souvenir Recommendation",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "recommend",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "a1b2c3d4-1111-1111-1111-111111111111",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [220, 340],
+      "webhookId": "souvenir-recommend-webhook",
+      "notes": "Menerima data form dari React Frontend.\nBody: { jenis_kelamin, usia, penerima, kota_tujuan, aktivitas, kesan, budget }"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://flask:5000/predict",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ jenis_kelamin: $json.body.jenis_kelamin, usia: $json.body.usia, penerima: $json.body.penerima, aktivitas: $json.body.aktivitas, budget: $json.body.budget, kesan: $json.body.kesan }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "a1b2c3d4-2222-2222-2222-222222222222",
+      "name": "Call RF Model",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [460, 340],
+      "notes": "POST ke Flask API dengan 6 fitur model (tanpa kota_tujuan).\ncontinueOnFail: true — jika Flask down/error, output berisi error object.",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "condition-rf-success",
+              "leftValue": "={{ $json.success }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "name": "filter.true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a1b2c3d4-7777-7777-7777-777777777777",
+      "name": "Check RF Success",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [700, 340],
+      "notes": "Cek apakah Flask return success: true.\nTrue → lanjut ke Gemini.\nFalse → kirim error response ke frontend."
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { error: true, message: $json.message || 'Sistem prediksi sedang bermasalah.' } }}",
+        "options": {
+          "responseCode": 500
+        }
+      },
+      "id": "a1b2c3d4-8888-8888-8888-888888888888",
+      "name": "Respond RF Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [940, 540],
+      "notes": "Dipanggil jika Flask gagal (down, timeout, atau return success: false).\nResponse: { error: true, message: '...' } dengan HTTP 500."
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "assign-kategori",
+              "name": "kategori",
+              "value": "={{ $json.kategori }}",
+              "type": "string"
+            },
+            {
+              "id": "assign-prompt",
+              "name": "prompt",
+              "value": "=Kamu adalah ahli oleh-oleh Indonesia. Berdasarkan data berikut:\n- Kategori oleh-oleh: {{ $json.kategori }}\n- Jenis kelamin penerima: {{ $node['Webhook'].json.body.jenis_kelamin }}\n- Usia penerima: {{ $node['Webhook'].json.body.usia }}\n- Penerima: {{ $node['Webhook'].json.body.penerima }}\n- Aktivitas penerima: {{ $node['Webhook'].json.body.aktivitas }}\n- Kota tujuan: {{ $node['Webhook'].json.body.kota_tujuan }}\n- Kesan yang diinginkan: {{ $node['Webhook'].json.body.kesan }}\n- Budget per item: {{ $node['Webhook'].json.body.budget }}\n\nBerikan 5 rekomendasi oleh-oleh spesifik yang tersedia di {{ $node['Webhook'].json.body.kota_tujuan }}.\nHasilkan dalam format JSON array:\n[\n  {\n    \"nama\": \"Nama Produk\",\n    \"harga\": \"kisaran harga\",\n    \"deskripsi\": \"deskripsi singkat 1-2 kalimat\",\n    \"highlight\": \"alasan kenapa cocok untuk penerima ini\"\n  }\n]\n\nHanya return JSON array, tanpa teks tambahan.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a1b2c3d4-3333-3333-3333-333333333333",
+      "name": "Build Gemini Prompt",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [940, 340],
+      "notes": "Membuat prompt Gemini menggunakan kategori dari RF + data asli dari Webhook.\nReferensi $node['Webhook'].json untuk mengakses data form asli (termasuk kota_tujuan)."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={{ $env.GEMINI_API_KEY }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ contents: [{ parts: [{ text: $json.prompt }] }], generationConfig: { temperature: 0.7, responseMimeType: 'application/json' } }) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "a1b2c3d4-4444-4444-4444-444444444444",
+      "name": "Call Gemini API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1180, 340],
+      "notes": "POST ke Gemini API.\ncontinueOnFail: true — jika Gemini gagal (API key invalid, timeout, rate limit), workflow tetap lanjut.\nresponseMimeType: application/json agar Gemini return JSON murni.",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "assign-final-kategori",
+              "name": "kategori",
+              "value": "={{ $node['Build Gemini Prompt'].json.kategori }}",
+              "type": "string"
+            },
+            {
+              "id": "assign-produk",
+              "name": "produk",
+              "value": "={{ $json.error != null ? [] : (typeof $json.candidates !== 'undefined' && typeof $json.candidates[0].content.parts[0].text !== 'undefined' ? JSON.parse($json.candidates[0].content.parts[0].text) : []) }}",
+              "type": "json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a1b2c3d4-5555-5555-5555-555555555555",
+      "name": "Format Response",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1400, 340],
+      "notes": "Parse response Gemini → extract array produk.\nJika Gemini gagal (error != null atau format tidak valid), produk = [] (empty array).\nKategori tetap ada dari hasil RF. → Frontend tetap tampilkan kategori + pesan fallback."
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { kategori: $json.kategori, produk: $json.produk, fallback: $json.produk.length === 0 } }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "a1b2c3d4-6666-6666-6666-666666666666",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1640, 340],
+      "notes": "Kirim response ke Frontend.\nSuccess: { kategori: '...', produk: [...], fallback: false }\nGemini gagal: { kategori: '...', produk: [], fallback: true }"
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Call RF Model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call RF Model": {
+      "main": [
+        [
+          {
+            "node": "Check RF Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check RF Success": {
+      "main": [
+        [
+          {
+            "node": "Build Gemini Prompt",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Respond RF Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Gemini Prompt": {
+      "main": [
+        [
+          {
+            "node": "Call Gemini API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call Gemini API": {
+      "main": [
+        [
+          {
+            "node": "Format Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Response": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "instanceId": "souvenir-finder"
+  },
+  "tags": [
+    {
+      "name": "Recommendation",
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+    }
+  ]
+}

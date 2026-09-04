@@ -2,8 +2,11 @@ node_modules
 dist
 .git
 .gitignore
+.ai-model
+.n8n
 *.pkl
 *.joblib
-*.py
 __pycache__
 .venv
+.env
+.env.*

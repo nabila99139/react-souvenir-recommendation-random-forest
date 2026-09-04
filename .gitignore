@@ -160,10 +160,20 @@ env/
 dist/
 build/
 
-# ML model files (uncomment kalau model makin besar)
-# *.pkl
-# *.joblib
+# ML model artifacts
+*.pkl
+*.joblib
+
+# n8n
+n8n/credentials/*
+
+# Docker
+.dockerignore
 
 # Environments
 .env
 .env.*
+
+# OS
+.DS_Store
+Thumbs.db

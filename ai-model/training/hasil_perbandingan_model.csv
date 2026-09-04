@@ -1,0 +1,7 @@
+Model,Akurasi,Presisi,Recall,F1-Score
+Random Forest,0.9024,0.9203,0.9024,0.9009
+Decision Tree,0.9024,0.9203,0.9024,0.9009
+Support Vector Machine,0.8780,0.9024,0.8780,0.8760
+K-Nearest Neighbor,0.8293,0.8462,0.8293,0.8290
+Naive Bayes,0.6341,0.7373,0.6341,0.5772
+Logistic Regression,0.5610,0.5856,0.5610,0.5641
